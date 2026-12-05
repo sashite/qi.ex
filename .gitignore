@@ -13,5 +13,8 @@ erl_crash.dump
 *.ez
 *.tar
 
+# Dialyzer
+/priv/plts/
+
 # Editor
 .elixir_ls/

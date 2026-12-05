@@ -1,27 +1,31 @@
 defmodule Qi.MixProject do
   use Mix.Project
 
-  @version "3.0.0"
+  @version "3.1.0"
   @source_url "https://github.com/sashite/qi.ex"
 
   def project do
     [
       app: :qi,
       version: @version,
-      elixir: "~> 1.14",
+      elixir: "~> 1.16",
       start_permanent: Mix.env() == :prod,
       deps: deps(),
       name: "Qi",
       description: description(),
       package: package(),
-      source_url: @source_url
+      source_url: @source_url,
+      dialyzer: [plt_local_path: "priv/plts"],
+      docs: [
+        main: "readme",
+        source_ref: "v#{@version}",
+        extras: ["README.md", "CHANGELOG.md", "LICENSE"]
+      ]
     ]
   end
 
   def application do
-    [
-      extra_applications: []
-    ]
+    []
   end
 
   defp description do

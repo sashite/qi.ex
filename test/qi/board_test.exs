@@ -565,6 +565,68 @@ defmodule Qi.BoardTest do
   end
 
   # ===========================================================================
+  # diff/2 — many changes (single rebuild of the board)
+  # ===========================================================================
+
+  describe "diff/2 with more than 32 changes" do
+    defp sequential(board, changes) do
+      Enum.reduce(changes, {board, 0}, fn change, {board, delta} ->
+        {:ok, board, d} = Board.diff(board, [change])
+        {board, delta + d}
+      end)
+    end
+
+    test "gives the same board and delta as one change at a time" do
+      :rand.seed(:exsss, {1, 2, 3})
+      {:ok, start, _} = Board.diff(Board.new(100), for(i <- 0..99//3, do: {i, "s"}))
+
+      for _ <- 1..50 do
+        changes =
+          for _ <- 1..(33 + :rand.uniform(200)) do
+            {:rand.uniform(100) - 1, Enum.random([nil, "a", "b", "+K^'"])}
+          end
+
+        {board, delta} = sequential(start, changes)
+        assert Board.diff(start, changes) == {:ok, board, delta}
+      end
+    end
+
+    test "keeps the last piece written to a square" do
+      changes = List.duplicate({0, "a"}, 40) ++ [{0, nil}, {1, "b"}, {1, "c"}]
+      assert {:ok, {nil, "c", nil}, 1} = Board.diff(Board.new(3), changes)
+    end
+
+    test "fills a whole 255×255 board" do
+      changes = for index <- 0..65_024, do: {index, "P"}
+      assert {:ok, board, 65_025} = Board.diff(Board.new(65_025), changes)
+      assert Board.piece_count(board) == 65_025
+    end
+
+    test "rejects the first invalid change, as one change at a time does" do
+      valid = for index <- 0..39, do: {index, "a"}
+
+      assert {:error, %ArgumentError{message: "invalid flat index: 40 (board has 40 squares)"}} =
+               Board.diff(Board.new(40), valid ++ [{40, "a"}, {0, :b}])
+
+      assert {:error, %ArgumentError{message: "piece must be a string or nil, got :b"}} =
+               Board.diff(Board.new(40), valid ++ [{0, :b}, {40, "a"}])
+
+      assert {:error, %ArgumentError{message: "invalid change: :bad"}} =
+               Board.diff(Board.new(40), valid ++ [:bad])
+    end
+  end
+
+  describe "diff/2 rejects changes that are not {index, piece} tuples" do
+    test "with few changes" do
+      assert {:error, %ArgumentError{message: "invalid change: :bad"}} =
+               Board.diff(Board.new(2), [:bad])
+
+      assert {:error, %ArgumentError{message: "invalid change: {0, \"a\", 1}"}} =
+               Board.diff(Board.new(2), [{0, "a", 1}])
+    end
+  end
+
+  # ===========================================================================
   # piece_count/1
   # ===========================================================================
 

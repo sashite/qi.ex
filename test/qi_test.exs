@@ -1,6 +1,11 @@
 defmodule QiTest do
   use ExUnit.Case, async: true
 
+  doctest Qi
+  doctest Qi.Board
+  doctest Qi.Hands
+  doctest Qi.Styles
+
   # ===========================================================================
   # Constants
   # ===========================================================================
@@ -930,7 +935,7 @@ defmodule QiTest do
     test "toggle returns new struct" do
       pos = Qi.new([4], first_player_style: "C", second_player_style: "c")
       pos2 = Qi.toggle(pos)
-      refute pos === pos2
+      assert pos2.turn == :second
       assert pos.turn == :first
     end
   end

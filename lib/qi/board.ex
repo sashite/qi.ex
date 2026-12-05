@@ -21,13 +21,19 @@ defmodule Qi.Board do
   `elem/2` is O(1). `put_elem/3` copies the tuple (O(n) where n is the
   number of squares), but the constant factor is very low — it is the
   fastest random-update structure available in the BEAM for fixed-size
-  collections.
+  collections. A diff of more than 32 changes rebuilds the tuple once
+  instead of copying it for each change, so that writing a whole board
+  stays linear in its size.
   """
 
   @max_dimensions 3
   @max_dimension_size 255
   @max_square_count 65_025
   @max_piece_bytesize 255
+
+  # Number of changes beyond which diff/2 rebuilds the board tuple once
+  # instead of copying it for each change.
+  @bulk_threshold 32
 
   @doc "Maximum number of board dimensions."
   @spec max_dimensions() :: pos_integer()
@@ -184,17 +190,21 @@ defmodule Qi.Board do
   @spec diff(tuple(), [{non_neg_integer(), String.t() | nil}]) ::
           {:ok, tuple(), integer()} | {:error, Exception.t()}
   def diff(board, changes) do
-    apply_changes(board, changes, tuple_size(board), 0)
+    if length(changes) <= @bulk_threshold do
+      apply_changes(board, changes, tuple_size(board), 0)
+    else
+      bulk_diff(board, changes)
+    end
   end
 
+  # A few changes: copy the tuple once per change.
   defp apply_changes(board, [], _total, delta), do: {:ok, board, delta}
 
   defp apply_changes(board, [{index, piece} | rest], total, delta)
        when is_integer(index) and index >= 0 and index < total do
     case validate_piece(piece) do
       :ok ->
-        old = elem(board, index)
-        new_delta = delta + piece_delta(old, piece)
+        new_delta = delta + piece_delta(elem(board, index), piece)
         apply_changes(put_elem(board, index, piece), rest, total, new_delta)
 
       {:error, _} = error ->
@@ -202,11 +212,62 @@ defmodule Qi.Board do
     end
   end
 
-  defp apply_changes(_board, [{index, _} | _], total, _delta) do
+  defp apply_changes(_board, [change | _], total, _delta), do: invalid_change(change, total)
+
+  # Many changes: keep the last piece written to each square, then rebuild
+  # the tuple once, so that writing a whole board stays linear in its size.
+  defp bulk_diff(board, changes) do
+    with {:ok, updates, delta} <- collect(changes, board, tuple_size(board), %{}, 0) do
+      new_board =
+        board
+        |> Tuple.to_list()
+        |> merge(0, Enum.sort(updates), [])
+        |> List.to_tuple()
+
+      {:ok, new_board, delta}
+    end
+  end
+
+  defp collect([], _board, _total, updates, delta), do: {:ok, updates, delta}
+
+  defp collect([{index, piece} | rest], board, total, updates, delta)
+       when is_integer(index) and index >= 0 and index < total do
+    case validate_piece(piece) do
+      :ok ->
+        old = Map.get(updates, index, elem(board, index))
+
+        collect(
+          rest,
+          board,
+          total,
+          Map.put(updates, index, piece),
+          delta + piece_delta(old, piece)
+        )
+
+      {:error, _} = error ->
+        error
+    end
+  end
+
+  defp collect([change | _], _board, total, _updates, _delta), do: invalid_change(change, total)
+
+  defp merge(squares, _index, [], acc), do: :lists.reverse(acc, squares)
+
+  defp merge([_ | squares], index, [{index, piece} | updates], acc),
+    do: merge(squares, index + 1, updates, [piece | acc])
+
+  defp merge([square | squares], index, updates, acc),
+    do: merge(squares, index + 1, updates, [square | acc])
+
+  defp invalid_change({index, _piece}, total) do
     {:error,
      %ArgumentError{
        message: "invalid flat index: #{inspect(index)} (board has #{total} squares)"
      }}
+  end
+
+  defp invalid_change(change, _total) do
+    {:error, %ArgumentError{message: "invalid change: #{inspect(change)}"}}
   end
 
   defp validate_piece(nil), do: :ok

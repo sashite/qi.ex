@@ -10,9 +10,9 @@
 ## Quick Start
 
 ```elixir
-# Create an empty 8×8 board — "C" and "c" are style identifiers
-# (here: Chess uppercase vs Chess lowercase)
-pos = Qi.new([8, 8], first_player_style: "C", second_player_style: "c")
+# Create an empty 8×8 board — "W" and "w" are style identifiers
+# (here: the Western style, "W" for the first player and "w" for the second)
+pos = Qi.new([8, 8], first_player_style: "W", second_player_style: "w")
 
 # Place some pieces using flat indices (row-major order)
 pos2 =
@@ -54,7 +54,7 @@ pos |> Qi.board_diff([{0, "+P"}])        # Promoted — stored as "+P"
 ```elixir
 # In mix.exs
 def deps do
-  [{:qi, "~> 3.0"}]
+  [{:qi, "~> 3.1"}]
 end
 ```
 
@@ -66,7 +66,7 @@ mix deps.get
 
 ### Requirements
 
-`Qi` requires **Elixir 1.14+** / **OTP 25+** (tested against Elixir 1.14 through 1.19 and OTP 25 through 28) and has **zero runtime dependencies**.
+`Qi` requires **Elixir 1.16+** / **OTP 26+** (tested against Elixir 1.16 through 1.20 and OTP 26 through 29) and has **zero runtime dependencies**.
 
 ## API Reference
 
